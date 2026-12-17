@@ -1,0 +1,310 @@
+# Universal Master Prompt v2.0
+
+Step-by-step guide: analyse a repository in VS Code (preferably with Claude Code), then design a new repository if required
+
+---
+
+# Quick reference
+
+Keep this page open. Sections 1 to 8 explain each step in detail.
+
+## A. Once per laptop: install the commands (Section 2)
+
+1. In File Explorer, go to `%USERPROFILE%\.claude\skills` (create `.claude` and `skills` if missing).
+2. Create folder `analyze-repo` and put the supplied `SKILL.md` for analysis in it.
+3. Optional: create folder `design-new-repo` and put the supplied design `SKILL.md` in it.
+4. In VS Code, open the Claude panel, type `/` and check **analyze-repo** is listed.
+
+## B. Every time you analyse a repository (Sections 3 to 6)
+
+1. **Get the code:** fresh clone, check out the production branch or tag, `git status` must be clean.
+2. **Keep output out of Git (once per clone):** `Add-Content .git\info\exclude "docs/project-overview/"`
+3. **Open it:** File > Open Folder > repo root. Click the Claude icon. Start a **new** conversation.
+4. **Mode = Plan** (click the mode name under the prompt box).
+5. **Phase 1:** `/analyze-repo phase 1` Check it found the real entry points.
+6. **Phase 2, once per module:** `/analyze-repo phase 2 <module or area>` Type `/compact` if the context indicator is getting full.
+7. **Mode = Manual.** **Phase 3:** `/analyze-repo phase 3` Click **Yes** only for files inside `docs/project-overview/`.
+8. **Review:** coverage gaps, **Inferred** / **Not Verified** items, a few file:line references, the diagram, open questions (4.21), High/Critical risks (4.20).
+9. **Finish:** `git status` must say **working tree clean**. Copy `docs\project-overview` to the agreed place.
+
+## C. Only if a new repository is needed (Section 8)
+
+New empty folder with the `<repo>-overview.md` file in it. Open it in VS Code, new conversation, **Plan** mode, then: `/design-new-repo <repo>-overview.md ROSA Java` (or `AWS Python`). Approve the plan before any files are created.
+
+## Rules that keep it safe
+
+- Never use **Auto** or **Accept edits** mode on an existing repository. Plan to read, Manual to write.
+- Never approve a write outside `docs/project-overview/`, or any command that commits, pushes, installs or deletes.
+- Nothing is added to the repository: the commands live in your user profile and the output folder is excluded from Git. `CLAUDE.local.md` is optional (Section 7).
+
+---
+
+# 1. How the process works
+
+The Universal Master Prompt **documents** an existing repository. It does not build anything. The work has two stages, and the second one is optional:
+
+| Stage | What you do | What you get |
+|---|---|---|
+| Stage 1: Understand<br>(always) | Run `/analyze-repo` on a fresh clone of the repository, in VS Code with Claude Code, in phases. | `docs/project-overview/<repo>-overview.md`, `.html` and `-architecture.svg`, plus a list of open questions. |
+| Stage 2: Design<br>(only if required) | In a new conversation, in a new folder that holds only the overview document, run `/design-new-repo` with the target platform. | A design plan for the new repository. Code is scaffolded only after you approve the plan. |
+
+The two stages are two separate commands. `/analyze-repo` never designs or builds a new repository, and `/design-new-repo` never touches the original repository. You can run Stage 2 days later, on another day or in another VS Code window, as long as you have the overview document.
+
+Section numbers written in lower case, such as section 4.20 or 4.21, refer to sections of the Universal Master Prompt v2.0. Capitalised ones, such as Section 2, refer to this guide.
+
+> **What this guide assumes**
+>
+> VS Code is installed, the Claude Code extension is installed and signed in, and the repository owner allows Claude to be used on this code.
+>
+> Nothing in this guide adds a file to the repository or creates a commit. The commands live in your user profile, and the output is kept out of Git.
+
+# 2. One-time setup on the laptop
+
+Claude Code calls a saved, reusable prompt a **skill**. You type its name after `/` to run it. You get two ready-made skill files with this guide:
+
+| File | What it does |
+|---|---|
+| `analyze-repo\SKILL.md` | The full Universal Master Prompt v2.0, plus short run instructions so you can run it in phases. Read-only except for the documentation it writes when you ask for Phase 3. |
+| `design-new-repo\SKILL.md`<br>(optional) | Designs a new repository from an overview document. Plans first, and creates files only after you approve the plan. |
+
+## 2.1 Where the files go
+
+Claude Code reads personal skills from one place only: the `.claude\skills` folder in your Windows user profile. Each skill has its own folder, and the file inside must be named exactly `SKILL.md`:
+
+**Folder layout**
+
+```text
+C:\Users\<your-windows-user>\.claude\skills\
+    analyze-repo\
+        SKILL.md
+    design-new-repo\        (optional)
+        SKILL.md
+```
+
+- Do **not** put them in a `.vscode` folder. That folder holds VS Code’s own settings and Claude Code does not look for skills there.
+- Do **not** put them in a `.claude\skills` folder inside a repository. Claude Code would find them, but that adds files to the repository.
+
+## 2.2 Install them with File Explorer (no terminal needed)
+
+1. Open File Explorer, type `%USERPROFILE%` in the address bar and press Enter.
+2. Open the `.claude` folder. If it does not exist, create a new folder named `.claude`.
+3. Inside it, open or create a folder named `skills`.
+4. Inside `skills`, create a folder named `analyze-repo` and copy the analysis `SKILL.md` into it.
+5. Optional: inside `skills`, create a folder named `design-new-repo` and copy the design `SKILL.md` into it.
+6. Check the file names: they must be `SKILL.md`, not `SKILL.md.txt`. In File Explorer, turn on **View > Show > File name extensions** to see the full name.
+
+If you prefer the terminal, these two lines create the folders; then copy the files in:
+
+**PowerShell (optional)**
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills\analyze-repo"
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills\design-new-repo"
+```
+
+## 2.3 Check that they work
+
+In VS Code, open the Claude panel (Section 4.1), type `/` in the prompt box and look for **analyze-repo** (and **design-new-repo** if you installed it). Claude Code picks up new skills automatically; if they do not appear, type `/reload-skills`, or reload VS Code with **Ctrl+Shift+P > Developer: Reload Window**.
+
+## 2.4 How the analysis command is built
+
+The top of the analysis `SKILL.md` looks like this. You do not need to change it:
+
+**analyze-repo\SKILL.md (top)**
+
+```markdown
+---
+name: analyze-repo
+description: Read-only analysis and technical documentation of the current ...
+argument-hint: "[optional scope, e.g. phase 1 | phase 2 <module> | phase 3]"
+disable-model-invocation: true
+---
+# How to run this command
+Scope requested for this run: $ARGUMENTS
+... (phase rules, then the full Master Prompt v2.0)
+```
+
+- `disable-model-invocation: true` means it only runs when you type the command. Claude never starts it by itself.
+- `$ARGUMENTS` is replaced by what you type after the command, such as `phase 1`. Typing `/analyze-repo` with nothing after it runs the whole prompt in one go, which is fine for small repositories.
+- To update the prompt later (for example to v2.1), edit the text under the run rules in the same file and save. Every repository uses the new version from the next conversation.
+
+# 3. For each repository: prepare it
+
+## 3.1 Clone a fresh copy of the production code
+
+Work in your own clean clone, not a shared checkout. Open a terminal in VS Code (**Terminal > New Terminal**) and run:
+
+**VS Code terminal (PowerShell)**
+
+```powershell
+git clone <client-repo-url> C:\work\analysis\<repo>
+cd C:\work\analysis\<repo>
+git checkout <production-branch-or-release-tag>
+git status            # should say: nothing to commit, working tree clean
+git log -1 --oneline  # note the commit you are analysing
+```
+
+Analyse the branch or tag that is actually deployed to production, and write down the commit ID so the documentation states exactly which code it describes.
+
+## 3.2 Stop the output from ever being committed
+
+Add the output folder to the repo’s **local** exclude list. This works like `.gitignore`, but the list lives only inside your `.git` folder and is never committed, so the client repo does not change:
+
+**VS Code terminal (PowerShell), in the repo root**
+
+```powershell
+Add-Content .git\info\exclude "docs/project-overview/"
+```
+
+## 3.3 Open the repository in VS Code
+
+Choose **File > Open Folder** and select the repo root, the folder that contains `.git`. Claude Code works on the folder you open, so opening the root lets it see the whole repository.
+
+# 4. For each repository: run the analysis
+
+## 4.1 Open a new Claude conversation
+
+1. Open any file in the repo, then click the **Claude icon** (orange starburst) at the top right of the editor. You can also click **Claude Code** in the status bar at the bottom of VS Code, or press `Ctrl+Shift+P` and run **Claude Code: Open in New Tab**.
+2. The chat panel opens with the **prompt box** at the bottom. Press `Enter` to send and `Shift+Enter` for a new line.
+3. Use one conversation for all of Stage 1, so each phase builds on the previous one. You can come back to it later with the **Session history** button at the top of the panel.
+
+## 4.2 Switch to Plan mode first
+
+At the bottom of the prompt box, the current **mode name** is shown (new conversations usually start in **Auto**, where Claude acts without asking). Click it and choose the mode for each phase:
+
+| Mode | What it does | When to use it |
+|---|---|---|
+| **Plan** | Claude reads and explores, then describes what it found and waits for your approval before changing anything. | Phases 1 and 2 (analysis only). |
+| **Manual** | Claude asks permission before every file edit and most commands. | Phase 3, when it writes the three documents. |
+| Auto / Accept edits | Claude edits or acts without asking each time. | Do not use on client production code. |
+
+> **Two things to watch**
+>
+> Plan mode blocks file edits, but a shell command run during planning can still change files. If Claude asks to run a command, read it, and decline anything that writes, deletes, installs or pushes.
+>
+> If you reload VS Code and see a notice that plan mode is off, switch back to **Plan** before you send the next message.
+
+## 4.3 Run it in three phases
+
+On a small repository you can send `/analyze-repo` on its own. For anything bigger (several modules, a monorepo, hundreds of source files) run it in phases, because one long pass can fill Claude’s working memory and the later sections get thin. The phase rules are built into the command, so you only type the phase.
+
+| Phase | Type this | Mode | What happens |
+|---|---|---|---|
+| 1. Inventory | `/analyze-repo phase 1` | Plan | Inventory, technology stack and classification (prompt sections 2 and 3). No files written. |
+| 2. Deep dive | `/analyze-repo phase 2 <module or area>`<br>Repeat for each module. | Plan | Detailed analysis of that module with file and line references (prompt section 4). No files written. |
+| 3. Documents | `/analyze-repo phase 3` | Manual | Writes the three files in `docs/project-overview/`, runs the two-pass review and gives the summary. |
+
+You can add your own words after the phase, for example `/analyze-repo phase 2 payment-service focus on the REST APIs and the database access`.
+
+### After Phase 1: check the entry points
+
+Claude’s findings appear in the chat (in Plan mode a summary may also open in the editor as a Markdown document). Check that it found the real entry points:
+
+- **Java / ROSA:** the `@SpringBootApplication` (or `main`) class, `pom.xml` or `build.gradle`, the Dockerfile or Containerfile, OpenShift or Kubernetes manifests, Helm charts or Kustomize overlays, and the pipeline file (Jenkinsfile, Tekton, GitHub Actions, GitLab CI).
+- **Python / AWS:** the Lambda handler functions, `requirements.txt` or `pyproject.toml`, and the infrastructure code (CDK app, SAM `template.yaml`, CloudFormation, Terraform or Serverless Framework).
+
+If anything is missing or wrong, type a correction in the chat before Phase 2. If Claude offers a plan to make changes, do not approve it; just keep the findings in the conversation.
+
+### During Phase 2: manage the context
+
+Watch the **context indicator** in the prompt box. When it is getting full, type `/compact` before the next module. At the end, ask: `Show me the coverage record: what was inspected, partly inspected, and not inspected.`
+
+### Phase 3: approve only the documentation files
+
+Switch the mode to **Manual**, then type `/analyze-repo phase 3`.
+
+For each file Claude wants to create, a diff opens in the editor and the chat panel asks for permission. Check the path is inside `docs/project-overview/`, then click **Yes**. Click **No** for anything outside that folder. Leave the diff tab open and unsaved until you have clicked Yes or No.
+
+Afterwards you can run **Claude Code: Review Session Changes** from the Command Palette (`Ctrl+Shift+P`) to see every file Claude wrote in this conversation.
+
+# 5. For each repository: review the output
+
+Open `docs/project-overview/` in the VS Code Explorer. You should have `<repo>-overview.md` (the source document), `<repo>-overview.html` (open it in a browser to read and share) and `<repo>-architecture.svg` (the diagram). Review in this order:
+
+1. **Coverage and limitations.** Read what Claude says it did not inspect. If something important was skipped, run Phase 2 again for that area.
+2. **Verification tags.** Look hardest at statements marked **Inferred** or **Not Verified**. Spot-check items marked **Confirmed** too.
+3. **File and line references.** Open 5 to 10 cited references (Ctrl+P, type the file name, then `:line`) and confirm they say what the document claims. Check the versions in the technology table against `pom.xml`, `build.gradle`, `requirements.txt` or `pyproject.toml`.
+4. **Architecture diagram.** Compare the SVG with the manifests and infrastructure code. Every service, queue, database and external system it shows should exist in the code, and nothing important should be missing.
+5. **Open questions (section 4.21).** Take this list to the client’s tech lead or product owner. Their answers turn Inferred items into Confirmed ones.
+6. **Risks and observations (section 4.20).** Note the High and Critical items. Stage 2 treats them as requirements for the new repository.
+
+To fix something, ask in the same conversation, for example: `Section 4.7 says the service uses Kafka, but I only see SQS in src/main/resources/application.yml. Recheck and correct the overview.`
+
+# 6. For each repository: finish with no changes to Git
+
+1. Run `git status` in the VS Code terminal. It must say **nothing to commit, working tree clean**. The output folder does not appear because it is excluded.
+2. Copy the output to the location the client agreed:
+
+**VS Code terminal (PowerShell)**
+
+```powershell
+Copy-Item -Recurse docs\project-overview C:\work\analysis\_outputs\<repo>
+```
+
+Only add the documents to the repository if the client asks, and then through their normal branch and pull request process.
+
+> **If git status shows changes**
+>
+> Something was modified that should not have been. Run `git diff` to see what. To throw away all changes to tracked files, run `git restore .` (this only resets files Git already tracks; your excluded output folder is kept).
+
+# 7. Optional: a CLAUDE.local.md safety file
+
+**You can skip this section.** It is not required. The Master Prompt and the `/analyze-repo` command already carry everything the analysis needs. Do **not** put the Master Prompt in `CLAUDE.local.md`: Claude Code loads that file automatically at the start of **every** conversation in the repo, so a long prompt there would use up context and run even when you did not ask for it.
+
+`CLAUDE.local.md` is still supported in current Claude Code. It sits in the repo root, holds **your personal** instructions for that one repo, and loads after any `CLAUDE.md` the client already has. A short one is useful as a safety net for client work:
+
+**CLAUDE.local.md (in the repo root)**
+
+```text
+# Personal notes for this repository (not committed)
+
+- This is production code. Treat it as read-only.
+- Never edit, delete or move existing files. Never run git commit, push,
+  merge, rebase or reset.
+- Do not run builds, installs or scripts unless I ask.
+- Write analysis output only to docs/project-overview/.
+- Never copy secrets, passwords, keys or connection strings into any
+  output. Refer to them by file path only.
+- Analysed commit: <commit-id> on <branch-or-tag>.
+```
+
+If you create it, keep it out of Git the same way as the output folder. Claude Code does not ignore it for you, and you should not edit the client’s `.gitignore`:
+
+**VS Code terminal (PowerShell), in the repo root**
+
+```powershell
+Add-Content .git\info\exclude "CLAUDE.local.md"
+```
+
+> **Check for AGENTS.md first**
+>
+> If the client repo has an `AGENTS.md` file and no `CLAUDE.md`, adding a `CLAUDE.local.md` makes Claude Code read your file **instead of** `AGENTS.md`, so Claude would lose the client’s own instructions. In that case, either skip `CLAUDE.local.md` and put the same notes at the top of your Phase 1 message, or start the file with the line `@AGENTS.md` so the client’s file is imported too.
+>
+> If the repo already has a `CLAUDE.md`, leave it unchanged. Claude reads it automatically, and it often explains the codebase well.
+
+To see which instruction files are loaded, type `/memory` in the prompt box.
+
+# 8. Optional: design a new repository (Stage 2)
+
+Skip this section unless a new repository is actually needed. It works in a completely separate VS Code folder and conversation, and it only needs the overview document from Stage 1. You can run it straight after Stage 1, or weeks later.
+
+1. Make sure the optional `design-new-repo` skill is installed (Section 2.2).
+2. Create a **new, empty folder**, for example `C:\work\new\<new-repo>`, and copy `<repo>-overview.md` into it. If you have stakeholder answers to the open questions (section 4.21), save them there too, for example as `answers.md`.
+3. In VS Code choose **File > Open Folder** and open the new folder (use **File > New Window** first to keep the old repository open).
+4. Open a **new** Claude conversation (Section 4.1) and set the mode to **Plan**.
+5. Type the command with the overview file and the target platform:
+
+**Examples: choose one**
+
+```text
+/design-new-repo <repo>-overview.md ROSA Java
+
+/design-new-repo <repo>-overview.md AWS Python
+
+/design-new-repo <repo>-overview.md AWS Python, keep the existing REST API contracts
+```
+
+6. Claude proposes a design plan: structure, stack and versions, a mapping from old components to new ones, CI/CD, infrastructure code, security, observability, how each High and Critical observation is fixed, a migration plan, and open assumptions. Review it with the architect and reply in the chat until it is right.
+7. Only when you approve the plan, switch to **Manual** mode. Claude first saves the plan as `docs/design/plan.md`, then scaffolds in small steps (skeleton, then CI/CD, then infrastructure code), and you review each file before it is written.
+
+If the optional skill is not installed, you can still do Stage 2 by asking in plain words, for example: `Using @<repo>-overview.md as the source of truth, propose a design for a new ROSA Java repository. Show me the plan before creating any files.`
